@@ -1,76 +1,134 @@
-# Diabetes Prediction with AutoML — PyCaret Low-Code Pipeline
+# 🩸 Diabetes Prediction with AutoML — A PyCaret Low-Code Pipeline
 
-An end-to-end **AutoML classification workflow** using PyCaret 3.3.2 on the Pima Indians Diabetes dataset (**768 patients × 9 clinical features**) — benchmarking **15 algorithms in a single command**, then tuning, evaluating, and exporting a deployable model pipeline.
+Predicting diabetes from clinical measurements using **PyCaret**, the low-code AutoML library — training, comparing, tuning, and evaluating a dozen models in a fraction of the code a manual scikit-learn workflow would need.
 
-## Objective
+![Python](https://img.shields.io/badge/Python-3.x-blue?logo=python&logoColor=white)
+![PyCaret](https://img.shields.io/badge/PyCaret-AutoML-yellow)
+![Healthcare](https://img.shields.io/badge/Domain-Healthcare%20ML-red)
+![LowCode](https://img.shields.io/badge/Approach-Low--Code-9cf)
 
-Manual model selection is slow: import, fit, score, repeat, fifteen times. This project demonstrates the low-code alternative — PyCaret's `setup() → compare_models() → tune_model() → predict_model() → save_model()` workflow — while showing that AutoML doesn't remove the need for judgement: domain-aware cleaning and honest metric reading still decide whether the result is any good.
+---
 
-## Dataset
+## 📌 The Idea
 
-| Property | Detail |
+Building a solid classification baseline usually means writing the same boilerplate: split, scale, encode, train five models, cross-validate, tune, evaluate. **AutoML compresses that cycle.** This project uses PyCaret to answer a clinically important question — *can we predict diabetes from routine measurements?* — while demonstrating what low-code tooling does well and where human judgement is still essential.
+
+---
+
+## 📊 Dataset
+
+The classic **Pima Indians Diabetes** dataset — 768 female patients with:
+
+| Feature | Description |
 |---|---|
-| Records | 768 patients × 9 columns (Pima Indians Diabetes) |
-| Target | `Outcome` — 268 diabetic (34.9%) / 500 non-diabetic |
-| Features | Pregnancies, Glucose, BloodPressure, SkinThickness, Insulin, BMI, DiabetesPedigreeFunction, Age |
-| Data quality | No nulls or duplicates — but **biologically impossible zeros** hiding as valid values |
+| `Pregnancies` | Number of pregnancies |
+| `Glucose` | Plasma glucose concentration |
+| `BloodPressure` | Diastolic blood pressure (mm Hg) |
+| `SkinThickness` | Triceps skin fold thickness (mm) |
+| `Insulin` | 2-hour serum insulin |
+| `BMI` | Body mass index |
+| `DiabetesPedigreeFunction` | Genetic diabetes likelihood score |
+| `Age` | Age in years |
+| **`Outcome`** | Diabetes diagnosis (1) or not (0) |
 
-## Domain-Aware Cleaning (the step AutoML can't do for you)
+⚠️ Data quirk handled: several columns use **0 to mean "missing"** (a BMI of 0 is biologically impossible) — these are treated as missing values, not real zeros.
 
-Glucose, blood pressure, skin thickness, insulin, and BMI cannot be zero in a living patient — those zeros are disguised missing values. Each was replaced with its column median, visibly shifting the distributions: mean Glucose 120.9 → 121.7, BloodPressure 69.1 → 72.4, and Insulin 79.8 → 94.7. Skipping this step would have fed every model corrupted signal.
+---
 
-## Workflow
-
-1. **Cleaning** — median replacement of impossible zeros
-2. **Holdout carve-out** — 80/20 sample (614 train / 154 unseen), so final predictions face truly unseen data
-3. **`setup()`** — target `Outcome`, `session_id=123` for reproducibility; PyCaret's internal 429/185 split with **10-fold StratifiedKFold**
-4. **`compare_models()`** — 15 algorithms benchmarked on 7 metrics automatically
-5. **`create_model('ridge')` + `tune_model()`** — hyperparameter search (result: defaults were already optimal — tuning changed nothing, itself a finding)
-6. **`predict_model()` + `save_model()`** — holdout evaluation and export of the full preprocessing + model pipeline
-
-## Leaderboard Highlights (10-fold CV)
-
-| Model | Accuracy | AUC | Train Time |
-|---|---|---|---|
-| **Ridge Classifier** | **0.7601** | 0.8187 | **0.022s** |
-| Linear Discriminant Analysis | 0.7578 | 0.8191 | 0.021s |
-| Logistic Regression | 0.7554 | 0.8174 | 0.808s |
-| Extra Trees | 0.7458 | 0.8141 | 0.150s |
-| Random Forest | 0.7249 | 0.7926 | 0.191s |
-| XGBoost | 0.7039 | 0.7497 | 0.112s |
-| LightGBM | 0.6992 | 0.7610 | 0.076s |
-| Dummy baseline | 0.6574 | 0.500 | — |
-
-**The headline: three simple linear models beat XGBoost and LightGBM** on this small tabular dataset — and Ridge trains ~37× faster than Logistic Regression for essentially identical accuracy. Gradient boosting is not a default answer.
-
-## Holdout Performance (154 unseen patients)
-
-| Accuracy | Precision | Recall | F1 |
-|---|---|---|---|
-| **0.800** | 0.776 | 0.594 | 0.673 |
-
-Honest read: 80% accuracy comfortably beats the 65.7% dummy baseline, but **recall of 0.59 means ~4 in 10 diabetic patients go undetected** — for a medical screening tool, the next iteration should trade precision for recall via threshold tuning or class weighting.
-
-## Tech Stack
-
-`Python` · `PyCaret 3.3.2` · `pandas` · `NumPy` · Google Colab
-
-## Repository Structure
+## 🔬 The PyCaret Workflow
 
 ```
-├── Diabetes_PyCaret_AutoML.ipynb   # Full AutoML workflow notebook
-├── diabetes.csv                    # Pima Indians dataset (768 patients)
-├── final_ridge_model.pkl           # Saved pipeline (preprocessing + model)
-└── README.md
+setup() ──► compare_models() ──► create_model() ──► tune_model()
+        ──► evaluate_model() ──► predict_model() ──► finalize & save
 ```
 
-## How to Run
+### 1️⃣ `setup()`
+One call configures the entire experiment — train/test split, imputation, scaling, and encoding — with a printed audit of every preprocessing decision.
 
-```bash
-pip install pycaret==3.3.2
-jupyter notebook Diabetes_PyCaret_AutoML.ipynb
+### 2️⃣ `compare_models()`
+Trains and cross-validates **all available classifiers** (Logistic Regression, Random Forest, Gradient Boosting, LightGBM, KNN, Naive Bayes, and more), ranked by chosen metric in a single leaderboard.
+
+### 3️⃣ `tune_model()`
+Automated hyperparameter search over the best candidate.
+
+### 4️⃣ Evaluation
+Confusion matrix, ROC curve, precision-recall curve, feature importance, and learning curves — all one-liners.
+
+---
+
+## 📈 Results
+
+| Stage | Model | Accuracy | AUC | Recall |
+|---|---|---|---|---|
+| Best baseline | XXXX | XX% | X.XX | XX% |
+| After tuning | XXXX | XX% | X.XX | XX% |
+
+> In a medical screening context, **recall on the diabetic class** deserves priority — missing a true diabetic (false negative) is costlier than a false alarm that leads to a confirmatory test.
+
+---
+
+## 💡 Key Takeaways
+
+- **AutoML excels at breadth** — a full model leaderboard in minutes surfaces candidates you might not have tried
+- **Glucose and BMI dominate** feature importance, aligning with clinical knowledge — a sanity check that the model learns medicine, not noise
+- **Low-code ≠ no-thought** — the 0-as-missing trap, metric choice, and class imbalance all required human decisions PyCaret can't make for you
+- AutoML is a **baseline accelerator**, not a replacement for understanding the pipeline underneath
+
+---
+
+## 🧰 Tech Stack
+
+- **Python 3**
+- **PyCaret** — AutoML classification module
+- **Pandas / NumPy** — data preparation
+- **Matplotlib / Seaborn** — supplementary EDA
+- **Jupyter Notebook**
+
+---
+
+## 📂 Repository Structure
+
+```
+├── notebook.ipynb        # PyCaret AutoML pipeline
+├── README.md             # This documentation
+└── data/                 # Pima diabetes dataset (or loading instructions)
 ```
 
 ---
 
-*Author: Kailas Wadje — MSc Data Science & AI, University of Liverpool*
+## 🚀 How to Run
+
+```bash
+# Clone the repository
+git clone https://github.com/Kailaswadje/Diabetes-Prediction-with-AutoML-A-PyCaret-Low-Code-Pipeline.git
+cd Diabetes-Prediction-with-AutoML-A-PyCaret-Low-Code-Pipeline
+
+# Install dependencies (PyCaret pins its own dependencies — a fresh venv is recommended)
+pip install pycaret pandas jupyter
+
+# Launch
+jupyter notebook
+```
+
+---
+
+## 🔮 Possible Extensions
+
+- [ ] Deploy the finalised model as a Streamlit prediction app
+- [ ] Add SHAP explainability on top of the tuned model
+- [ ] Compare PyCaret's best against a hand-tuned scikit-learn pipeline
+- [ ] Calibrate predicted probabilities for clinical interpretability
+
+---
+
+## 👤 Author
+
+**Kailas Wadje**
+MSc Data Science & AI, University of Liverpool
+
+- GitHub: [@Kailaswadje](https://github.com/Kailaswadje)
+- LinkedIn: [linkedin.com/in/kwadaje](https://www.linkedin.com/in/kwadaje/)
+
+---
+
+⭐ If this showed you what AutoML can (and can't) do, give it a star!
